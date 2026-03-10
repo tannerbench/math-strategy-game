@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数陣 - 数学戦略ゲーム</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;700;900&family=Shippori+Mincho+B1:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1a1208; --paper: #f5efe0; --paper2: #ede5ce;
+    --red: #c0392b; --blue: #1a4a7a; --gold: #b8860b;
+    --red-light: #fde8e6; --blue-light: #e6f0fa;
+    --shadow: rgba(26,18,8,0.18); --grid-line: #bbb09a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Noto Serif JP', serif; background: var(--paper); color: var(--ink); min-height: 100vh; overflow-x: hidden; background-image: repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(180,165,130,0.18) 40px), repeating-linear-gradient(90deg, transparent, transparent 39px, rgba(180,165,130,0.18) 40px); }
+  header { text-align: center; padding: 18px 16px 8px; border-bottom: 3px double var(--gold); background: linear-gradient(180deg, #ede0c4 0%, var(--paper) 100%); position: relative; }
+  header::before, header::after { content: '◆'; position: absolute; top: 50%; transform: translateY(-50%); color: var(--gold); font-size: 1.4rem; }
+  header::before { left: 20px; } header::after { right: 20px; }
+  .title-main { font-family: 'Shippori Mincho B1', serif; font-size: clamp(1.8rem, 5vw, 3rem); font-weight: 800; letter-spacing: 0.18em; color: var(--ink); text-shadow: 2px 3px 0 var(--gold), 4px 5px 8px rgba(0,0,0,0.12); }
+  .title-sub { font-size: 0.75rem; letter-spacing: 0.3em; color: var(--gold); margin-top: 2px; }
+  .players-row { display: flex; justify-content: center; align-items: stretch; padding: 10px 16px 6px; gap: 12px; }
+  .player-panel { flex: 1; max-width: 220px; border: 2.5px solid; border-radius: 4px; padding: 8px 14px; text-align: center; transition: all 0.3s; }
+  .player-panel.red { border-color: var(--red); background: var(--red-light); }
+  .player-panel.blue { border-color: var(--blue); background: var(--blue-light); }
+  .player-panel.red.active { box-shadow: 0 0 0 3px var(--red), 0 4px 16px rgba(192,57,43,0.25); transform: translateY(-2px); }
+  .player-panel.blue.active { box-shadow: 0 0 0 3px var(--blue), 0 4px 16px rgba(26,74,122,0.25); transform: translateY(-2px); }
+  .player-name { font-size: 0.95rem; font-weight: 700; letter-spacing: 0.12em; }
+  .player-score { font-size: 1.9rem; font-weight: 900; font-family: 'Shippori Mincho B1', serif; line-height: 1.1; }
+  .player-label { font-size: 0.68rem; letter-spacing: 0.2em; opacity: 0.75; }
+  .player-cells { font-size: 0.72rem; opacity: 0.8; margin-top: 1px; }
+  .turn-badge { display: inline-block; font-size: 0.68rem; padding: 1px 8px; border-radius: 20px; margin-top: 3px; opacity: 0; transition: opacity 0.3s; }
+  .player-panel.active .turn-badge { opacity: 1; }
+  .player-panel.red .turn-badge { background: var(--red); color: #fff; }
+  .player-panel.blue .turn-badge { background: var(--blue); color: #fff; }
+  .vs-divider { display: flex; align-items: center; justify-content: center; font-family: 'Shippori Mincho B1', serif; font-size: 1.4rem; font-weight: 800; color: var(--gold); padding: 0 6px; flex-shrink: 0; }
+  .category-row { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; padding: 5px 16px 8px; }
+  .cat-btn { font-family: 'Noto Serif JP', serif; font-size: 0.72rem; padding: 3px 10px; border: 1.5px solid var(--grid-line); background: var(--paper2); border-radius: 20px; cursor: pointer; transition: all 0.2s; }
+  .cat-btn:hover { border-color: var(--gold); background: #f0e8d0; }
+  .cat-btn.active { border-color: var(--gold); background: var(--gold); color: #fff; font-weight: 700; }
+  .game-area { display: flex; justify-content: center; align-items: flex-start; gap: 14px; padding: 6px 16px 20px; flex-wrap: wrap; }
+  .board-wrap { position: relative; }
+  .board-label-top { display: flex; justify-content: space-around; padding: 0 6px; font-size: 0.68rem; color: var(--gold); font-family: 'Shippori Mincho B1', serif; }
+  .board-label-left { display: flex; flex-direction: column; padding: 6px 0; position: absolute; left: -20px; top: 20px; height: calc(100% - 20px); justify-content: space-around; align-items: center; font-size: 0.68rem; color: var(--gold); font-family: 'Shippori Mincho B1', serif; }
+  #board { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; padding: 5px; background: var(--ink); border: 3px solid var(--ink); border-radius: 4px; box-shadow: 6px 8px 24px var(--shadow); }
+  .cell { width: clamp(50px, 9.5vw, 68px); height: clamp(50px, 9.5vw, 68px); background: var(--paper); border: 1.5px solid var(--grid-line); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 0.62rem; text-align: center; line-height: 1.3; padding: 2px; transition: all 0.22s; position: relative; overflow: hidden; border-radius: 2px; }
+  .cell:hover:not(.taken) { background: #f0e8cc; transform: scale(1.05); z-index: 2; box-shadow: 0 2px 8px var(--shadow); }
+  .cell.taken { cursor: default; }
+  .cell.taken-red { background: var(--red); color: #fff; border-color: #8b1a10; }
+  .cell.taken-blue { background: var(--blue); color: #fff; border-color: #0d2d52; }
+  .cell.flipped { animation: flip-cell 0.5s ease; }
+  @keyframes flip-cell { 0%{transform:scaleX(1);}40%{transform:scaleX(0);}60%{transform:scaleX(0);}100%{transform:scaleX(1);} }
+  .cell.selected { outline: 3px solid var(--gold); outline-offset: -1px; animation: pulse-gold 1s infinite; }
+  @keyframes pulse-gold { 0%,100%{box-shadow:0 0 0 0 rgba(184,134,11,0.6);}50%{box-shadow:0 0 0 6px rgba(184,134,11,0);} }
+  .cell .cell-label { font-size: 0.55rem; opacity: 0.55; position: absolute; top: 2px; left: 3px; font-family: 'Shippori Mincho B1', serif; }
+  .cell .cell-points { font-size: 0.9rem; font-weight: 900; font-family: 'Shippori Mincho B1', serif; }
+  .cell .cell-topic { font-size: 0.52rem; opacity: 0.65; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cell .owner-mark { position: absolute; bottom: 2px; right: 3px; font-size: 0.75rem; font-weight: 900; }
+  .flip-count-badge { position: absolute; top: 2px; right: 2px; background: var(--gold); color: #fff; font-size: 0.5rem; border-radius: 8px; padding: 0 3px; font-weight: 700; display: none; }
+  .cell.can-flip .flip-count-badge { display: block; }
+  .cell.can-flip:not(.taken) { border-color: var(--gold); }
+  .question-panel { width: clamp(260px, 32vw, 340px); border: 2.5px solid var(--ink); border-radius: 4px; overflow: hidden; box-shadow: 4px 6px 18px var(--shadow); background: var(--paper); }
+  .qp-header { background: var(--ink); color: var(--paper); padding: 7px 14px; font-size: 0.78rem; letter-spacing: 0.18em; display: flex; justify-content: space-between; align-items: center; font-family: 'Shippori Mincho B1', serif; }
+  .qp-points { font-size: 1.05rem; font-weight: 800; color: var(--gold); }
+  .qp-body { padding: 12px 14px; }
+  .qp-category { font-size: 0.65rem; letter-spacing: 0.18em; color: var(--gold); border-bottom: 1px solid var(--grid-line); padding-bottom: 4px; margin-bottom: 7px; font-weight: 700; }
+  .qp-question { font-size: 0.95rem; line-height: 1.7; min-height: 44px; font-weight: 700; white-space: pre-wrap; }
+  .timer-bar-wrap { height: 5px; background: var(--grid-line); margin: 7px 0 0; border-radius: 3px; overflow: hidden; }
+  .timer-bar { height: 100%; background: var(--gold); transition: width 1s linear, background 0.3s; border-radius: 3px; }
+  .timer-bar.urgent { background: var(--red); }
+  .timer-text { text-align: right; font-size: 0.65rem; color: #888; font-family: 'Shippori Mincho B1', serif; margin-top: 2px; }
+  .answers-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 10px; }
+  .ans-btn { font-family: 'Noto Serif JP', serif; font-size: 0.78rem; padding: 8px 5px; border: 2px solid var(--grid-line); background: var(--paper2); border-radius: 3px; cursor: pointer; transition: all 0.18s; line-height: 1.3; text-align: center; white-space: pre-wrap; }
+  .ans-btn:hover:not(:disabled) { border-color: var(--gold); background: #f0e8cc; transform: translateY(-1px); }
+  .ans-btn.correct { background: #2d7a2d; color: #fff; border-color: #1a4f1a; }
+  .ans-btn.wrong { background: #888; color: #fff; border-color: #666; }
+  .ans-btn:disabled { cursor: default; }
+  .qp-result { text-align: center; margin-top: 9px; font-size: 0.95rem; font-weight: 700; min-height: 1.4em; }
+  .qp-result.correct-msg { color: #2d7a2d; }
+  .qp-result.wrong-msg { color: var(--red); }
+  .qp-idle { padding: 24px 16px; text-align: center; color: #999; font-size: 0.82rem; line-height: 2; }
+  .qp-idle-icon { font-size: 2.2rem; display: block; margin-bottom: 6px; }
+  .othello-notice { background: rgba(184,134,11,0.12); border: 1px solid var(--gold); border-radius: 3px; padding: 5px 8px; font-size: 0.68rem; color: var(--gold); margin-top: 6px; display: none; }
+  .othello-notice.show { display: block; }
+  .status-bar { text-align: center; padding: 5px 16px; font-size: 0.75rem; letter-spacing: 0.12em; color: var(--gold); border-top: 1px solid var(--grid-line); background: var(--paper2); min-height: 28px; }
+  .overlay { display: none; position: fixed; inset: 0; background: rgba(26,18,8,0.75); z-index: 100; align-items: center; justify-content: center; }
+  .overlay.show { display: flex; }
+  .overlay-box { background: var(--paper); border: 4px double var(--gold); border-radius: 6px; padding: 32px 38px; text-align: center; max-width: 400px; width: 90%; box-shadow: 0 20px 60px rgba(0,0,0,0.4); animation: pop-in 0.4s cubic-bezier(0.34,1.56,0.64,1); }
+  @keyframes pop-in { from{transform:scale(0.7);opacity:0;}to{transform:scale(1);opacity:1;} }
+  .result-crown { font-size: 3.2rem; }
+  .result-title { font-family: 'Shippori Mincho B1', serif; font-size: 1.9rem; font-weight: 800; margin: 7px 0 4px; letter-spacing: 0.15em; }
+  .result-title.red { color: var(--red); } .result-title.blue { color: var(--blue); } .result-title.draw { color: var(--gold); }
+  .result-scores { display: flex; justify-content: center; gap: 22px; margin: 10px 0 18px; }
+  .result-score-item { text-align: center; }
+  .result-score-num { font-size: 2rem; font-weight: 900; font-family: 'Shippori Mincho B1', serif; }
+  .result-score-num.red { color: var(--red); } .result-score-num.blue { color: var(--blue); }
+  .result-detail { font-size: 0.72rem; color: #888; }
+  .replay-btn { font-family: 'Noto Serif JP', serif; font-size: 0.95rem; padding: 11px 30px; border: 2.5px solid var(--ink); background: var(--ink); color: var(--paper); border-radius: 3px; cursor: pointer; letter-spacing: 0.2em; transition: all 0.2s; }
+  .replay-btn:hover { background: var(--gold); border-color: var(--gold); }
+  .rules-btn { position: fixed; bottom: 14px; right: 14px; font-family: 'Noto Serif JP', serif; font-size: 0.72rem; padding: 7px 12px; border: 1.5px solid var(--grid-line); background: var(--paper2); border-radius: 20px; cursor: pointer; box-shadow: 2px 2px 8px var(--shadow); transition: all 0.2s; z-index: 50; }
+  .rules-btn:hover { border-color: var(--gold); }
+  .rules-panel { display: none; position: fixed; inset: 0; background: rgba(26,18,8,0.6); z-index: 200; align-items: center; justify-content: center; }
+  .rules-panel.show { display: flex; }
+  .rules-box { background: var(--paper); border: 3px double var(--gold); border-radius: 6px; padding: 24px 28px; max-width: 480px; width: 92%; max-height: 88vh; overflow-y: auto; }
+  .rules-box h2 { font-family: 'Shippori Mincho B1', serif; font-size: 1.3rem; font-weight: 800; letter-spacing: 0.15em; margin-bottom: 12px; color: var(--gold); text-align: center; }
+  .rules-box li { font-size: 0.82rem; line-height: 1.9; margin-bottom: 5px; }
+  .rules-box ul { padding-left: 1.2em; }
+  .section-title { font-size: 0.72rem; font-weight: 700; color: var(--gold); border-bottom: 1px solid var(--grid-line); padding-bottom: 2px; margin: 10px 0 5px; font-family: 'Shippori Mincho B1', serif; }
+  .rules-close { display: block; width: 100%; margin-top: 16px; font-family: 'Noto Serif JP', serif; font-size: 0.85rem; padding: 9px; border: 1.5px solid var(--ink); background: var(--ink); color: var(--paper); border-radius: 3px; cursor: pointer; letter-spacing: 0.2em; transition: all 0.2s; }
+  .rules-close:hover { background: var(--gold); border-color: var(--gold); }
+  @media (max-width: 600px) { .game-area { flex-direction: column; align-items: center; } .question-panel { width: 100%; max-width: 400px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="title-main">数　陣</div>
+  <div class="title-sub">SUUJIN ── 数学×オセロ 戦略ゲーム</div>
+</header>
+<div class="players-row">
+  <div class="player-panel red active" id="panel-red">
+    <div class="player-name" style="color:var(--red)">● 赤チーム</div>
+    <div class="player-score" style="color:var(--red)" id="score-red">0</div>
+    <div class="player-label">SCORE</div>
+    <div class="player-cells" id="cells-red">0マス獲得</div>
+    <div class="turn-badge">▶ あなたの番</div>
+  </div>
+  <div class="vs-divider">対</div>
+  <div class="player-panel blue" id="panel-blue">
+    <div class="player-name" style="color:var(--blue)">● 青チーム</div>
+    <div class="player-score" style="color:var(--blue)" id="score-blue">0</div>
+    <div class="player-label">SCORE</div>
+    <div class="player-cells" id="cells-blue">0マス獲得</div>
+    <div class="turn-badge">▶ あなたの番</div>
+  </div>
+</div>
+<div class="category-row">
+  <button class="cat-btn active" data-cat="all" onclick="filterCategory('all')">すべて</button>
+  <button class="cat-btn" data-cat="algebra" onclick="filterCategory('algebra')">式と方程式</button>
+  <button class="cat-btn" data-cat="function" onclick="filterCategory('function')">関数・グラフ</button>
+  <button class="cat-btn" data-cat="geometry" onclick="filterCategory('geometry')">図形・三角比</button>
+  <button class="cat-btn" data-cat="probability" onclick="filterCategory('probability')">確率・統計</button>
+  <button class="cat-btn" data-cat="vector" onclick="filterCategory('vector')">ベクトル・数列</button>
+</div>
+<div class="game-area">
+  <div class="board-wrap">
+    <div class="board-label-left" id="row-labels"></div>
+    <div class="board-label-top" id="col-labels"></div>
+    <div id="board"></div>
+  </div>
+  <div class="question-panel">
+    <div class="qp-header">
+      <span id="qp-title">マスを選んでください</span>
+      <span class="qp-points" id="qp-pts">──</span>
+    </div>
+    <div class="qp-body" id="qp-body">
+      <div class="qp-idle"><span class="qp-idle-icon">📐</span>盤面のマスを選ぶと<br>数学問題が出題されます<br><br><span style="font-size:0.68rem;opacity:0.7">正解でマスを獲得＋オセロのように<br>相手マスを挟むと得点も奪えます！</span></div>
+    </div>
+  </div>
+</div>
+<div class="status-bar" id="status-bar">マスを選んで陣取り開始！</div>
+<div class="overlay" id="result-overlay">
+  <div class="overlay-box">
+    <div class="result-crown" id="result-crown">🏆</div>
+    <div class="result-title" id="result-title">引き分け</div>
+    <div class="result-scores">
+      <div class="result-score-item">
+        <div class="result-score-num red" id="final-red">0</div>
+        <div style="font-size:0.78rem">赤チーム</div>
+        <div class="result-detail" id="final-red-cells"></div>
+      </div>
+      <div style="font-size:1.4rem;align-self:center;color:var(--gold)">対</div>
+      <div class="result-score-item">
+        <div class="result-score-num blue" id="final-blue">0</div>
+        <div style="font-size:0.78rem">青チーム</div>
+        <div class="result-detail" id="final-blue-cells"></div>
+      </div>
+    </div>
+    <button class="replay-btn" onclick="initGame()">もう一度 ▶</button>
+  </div>
+</div>
+<button class="rules-btn" onclick="document.getElementById('rules-panel').classList.add('show')">ルール説明 ？</button>
+<div class="rules-panel" id="rules-panel">
+  <div class="rules-box">
+    <h2>◆ 数陣のルール ◆</h2>
+    <div class="section-title">▍基本ルール</div>
+    <ul>
+      <li>2人（または2チーム）が交互にプレイします</li>
+      <li>盤面のマスをクリックすると数学問題が出題されます</li>
+      <li>正解するとそのマスを自チームの色で染められます</li>
+      <li>不正解・時間切れの場合はマスを取れずターン交代します</li>
+      <li>全36マスが埋まった時点で得点の多いチームが勝利！</li>
+    </ul>
+    <div class="section-title">▍🔄 オセロルール</div>
+    <ul>
+      <li>マスを取ったとき、自分のマスで相手マスを縦・横・斜めに挟むと、挟まれたマスが自分の色に変わります</li>
+      <li>挟んだマスの得点も自分のものになります（相手の得点から差し引かれます）</li>
+      <li>金色バッジ付きのマスは、取ると相手マスをひっくり返せる枚数を示しています</li>
+    </ul>
+    <div class="section-title">▍答え合わせについて</div>
+    <ul>
+      <li>不正解の場合、正解は表示されません</li>
+      <li>ヒントを頼りに自分たちで確認しましょう！</li>
+    </ul>
+    <div class="section-title">▍タイムリミット</div>
+    <ul><li>各問題は 30秒 以内に回答してください</li></ul>
+    <button class="rules-close" onclick="document.getElementById('rules-panel').classList.remove('show')">閉じる</button>
+  </div>
+</div>
+<script>
+var QDB=[
+  {cat:'algebra',topic:'因数分解',q:'x\u00b2 - 5x + 6 \u3092\u56e0\u6570\u5206\u89e3\u305b\u3088',choices:['(x-2)(x-3)','(x+2)(x-3)','(x-2)(x+3)','(x+2)(x+3)'],ans:0,pts:1},
+  {cat:'algebra',topic:'因数分解',q:'x\u00b2 + 7x + 12 \u3092\u56e0\u6570\u5206\u89e3\u305b\u3088',choices:['(x+3)(x+4)','(x+2)(x+6)','(x+1)(x+12)','(x-3)(x-4)'],ans:0,pts:1},
+  {cat:'algebra',topic:'因数分解',q:'2x\u00b2 + 5x + 3 \u3092\u56e0\u6570\u5206\u89e3\u305b\u3088',choices:['(2x+3)(x+1)','(x+3)(2x+1)','(2x-3)(x-1)','(x-3)(2x-1)'],ans:0,pts:2},
+  {cat:'algebra',topic:'因数分解',q:'x\u00b2 - 9 \u3092\u56e0\u6570\u5206\u89e3\u305b\u3088',choices:['(x+3)(x-3)','(x-3)\u00b2','(x+3)\u00b2','(x+9)(x-1)'],ans:0,pts:1},
+  {cat:'algebra',topic:'因数分解',q:'6x\u00b2 - 7x - 3 \u3092\u56e0\u6570\u5206\u89e3\u305b\u3088',choices:['(3x+1)(2x-3)','(3x-1)(2x+3)','(6x+1)(x-3)','(2x+1)(3x-3)'],ans:0,pts:3},
+  {cat:'algebra',topic:'二次方程式',q:'x\u00b2 - 3x - 4 = 0 \u3092\u89e3\u3051',choices:['x=4, x=-1','x=-4, x=1','x=3, x=-1','x=2, x=-2'],ans:0,pts:2},
+  {cat:'algebra',topic:'二次方程式',q:'2x\u00b2 - 5x + 2 = 0 \u3092\u89e3\u3051',choices:['x=2, x=1/2','x=1, x=2','x=5, x=2','x=-2, x=-1/2'],ans:0,pts:2},
+  {cat:'algebra',topic:'二次方程式',q:'x\u00b2 + 4x + 4 = 0 \u3092\u89e3\u3051',choices:['x = -2','x = 2','x = \u00b12','x = \u00b14'],ans:0,pts:1},
+  {cat:'algebra',topic:'絶対値',q:'|x - 2| = 5 \u3092\u89e3\u3051',choices:['x=7 \u307e\u305f\u306f x=-3','x=7 \u307e\u305f\u306f x=3','x=5 \u307e\u305f\u306f x=-5','x=3 \u307e\u305f\u306f x=-7'],ans:0,pts:2},
+  {cat:'algebra',topic:'二次不等式',q:'x\u00b2 - x - 6 < 0 \u306e\u89e3\u306f\uff1f',choices:['-2 < x < 3','x<-2 \u307e\u305f\u306f x>3','-3 < x < 2','x<-3 \u307e\u305f\u306f x>2'],ans:0,pts:3},
+  {cat:'algebra',topic:'二次不等式',q:'x\u00b2 - 4 \u2265 0 \u306e\u89e3\u306f\uff1f',choices:['x\u2266-2 \u307e\u305f\u306f x\u22672','-2\u2266x\u22662','x\u22672','x\u2266-2'],ans:0,pts:2},
+  {cat:'algebra',topic:'連立方程式',q:'x + y = 5, xy = 6 \u306e\u3068\u304d x\u00b2 + y\u00b2 = ?',choices:['13','25','11','19'],ans:0,pts:3},
+  {cat:'algebra',topic:'根号',q:'\u221a48 - \u221a27 \u3092\u7c21\u5358\u306b\u305b\u3088',choices:['\u221a3','2\u221a3','3\u221a3','4\u221a3'],ans:0,pts:2},
+  {cat:'algebra',topic:'根号',q:'(\u221a3 + \u221a2)(\u221a3 - \u221a2) = ?',choices:['1','5','\u221a6','\u221a5'],ans:0,pts:1},
+  {cat:'algebra',topic:'根号',q:'\u221a12 \u00d7 \u221a3 = ?',choices:['6','4\u221a3','3\u221a2','2\u221a6'],ans:0,pts:1},
+  {cat:'algebra',topic:'整数の性質',q:'540 \u306e\u6b63\u306e\u7d04\u6570\u306e\u500b\u6570\u306f\uff1f',choices:['28','24','30','20'],ans:0,pts:3},
+  {cat:'algebra',topic:'最大公約数',q:'GCD(36, 48) = ?',choices:['12','6','18','24'],ans:0,pts:2},
+  {cat:'algebra',topic:'最小公倍数',q:'LCM(6, 10) = ?',choices:['30','60','20','15'],ans:0,pts:1},
+  {cat:'algebra',topic:'展開',q:'(x + 3)\u00b3 \u306e\u5b9a\u6570\u9805\u306f\uff1f',choices:['27','9','18','81'],ans:0,pts:2},
+  {cat:'algebra',topic:'展開',q:'(a + b)\u00b2 - (a - b)\u00b2 \u3092\u6574\u7406\u305b\u3088',choices:['4ab','2a\u00b2+2b\u00b2','4a\u00b2','0'],ans:0,pts:2},
+  {cat:'algebra',topic:'有理化',q:'1/\u221a2 \u3092\u6709\u7406\u5316\u305b\u3088',choices:['\u221a2/2','2/\u221a2','1/2','\u221a2'],ans:0,pts:1},
+  {cat:'algebra',topic:'剰余定理',q:'x\u00b3 - 2x + 1 \u3092 (x-1) \u3067\u5272\u3063\u305f\u4f59\u308a\u306f\uff1f',choices:['0','1','2','-1'],ans:0,pts:3},
+  {cat:'algebra',topic:'剰余定理',q:'x\u00b2 + 3x - 4 \u3092 (x+2) \u3067\u5272\u3063\u305f\u4f59\u308a\u306f\uff1f',choices:['-6','0','2','6'],ans:0,pts:3},
+  {cat:'algebra',topic:'恒等式',q:'2x + 3 \u2261 a(x+1) + b \u306e\u3068\u304d a + b = ?',choices:['3','5','2','4'],ans:0,pts:2},
+  {cat:'function',topic:'二次関数',q:'y = x\u00b2 - 4x + 5 \u306e\u6700\u5c0f\u5024\u306f\uff1f',choices:['1','5','3','4'],ans:0,pts:2},
+  {cat:'function',topic:'二次関数の軸',q:'y = 2x\u00b2 - 8x + 3 \u306e\u8ef8\u306e\u65b9\u7a0b\u5f0f\u306f\uff1f',choices:['x=2','x=4','x=-2','x=-4'],ans:0,pts:1},
+  {cat:'function',topic:'二次関数',q:'y = -(x-2)\u00b2 + 3 \u306e\u6700\u5927\u5024\u306f\uff1f',choices:['3','2','5','-1'],ans:0,pts:1},
+  {cat:'function',topic:'判別式',q:'y = x\u00b2 - kx + 4 \u304cx\u8ef8\u3068\u63a5\u3059\u308b\u3068\u304d k>0 \u306a\u3089 k = ?',choices:['4','2','8','6'],ans:0,pts:3},
+  {cat:'function',topic:'判別式',q:'y = x\u00b2 - 2x + m \u304cx\u8ef8\u3068\u4ea4\u308f\u3089\u306a\u3044\u3068\u304d m \u306e\u7bc4\u56f2\u306f\uff1f',choices:['m>1','m<1','m\u22671','m\u22661'],ans:0,pts:3},
+  {cat:'function',topic:'指数関数',q:'4^(3/2) \u306e\u5024\u306f\uff1f',choices:['8','6','16','12'],ans:0,pts:2},
+  {cat:'function',topic:'指数関数',q:'(1/2)^(-3) \u306e\u5024\u306f\uff1f',choices:['8','1/8','4','-8'],ans:0,pts:2},
+  {cat:'function',topic:'指数方程式',q:'2^x = 8 \u306e\u3068\u304d x = ?',choices:['3','4','2','6'],ans:0,pts:1},
+  {cat:'function',topic:'指数方程式',q:'3^(2x) = 81 \u306e\u3068\u304d x = ?',choices:['2','4','3','1'],ans:0,pts:2},
+  {cat:'function',topic:'対数',q:'log\u2082 32 \u306e\u5024\u306f\uff1f',choices:['5','4','6','3'],ans:0,pts:1},
+  {cat:'function',topic:'対数',q:'log\u2083 81 \u306e\u5024\u306f\uff1f',choices:['4','3','9','2'],ans:0,pts:1},
+  {cat:'function',topic:'対数の計算',q:'log\u2083 27 + log\u2083(1/9) = ?',choices:['1','3','-1','0'],ans:0,pts:2},
+  {cat:'function',topic:'対数方程式',q:'log\u2081\u2080 x = 2 \u306e\u3068\u304d x = ?',choices:['100','20','1000','10'],ans:0,pts:1},
+  {cat:'function',topic:'逆関数',q:'f(x) = 2x - 3 \u306e\u9006\u95a2\u6570 f\u207b\u00b9(x) \u306f\uff1f',choices:['(x+3)/2','(x-3)/2','2x+3','(3-x)/2'],ans:0,pts:2},
+  {cat:'function',topic:'合成関数',q:'f(x)=x+1, g(x)=x\u00b2 \u306e\u3068\u304d g(f(2)) = ?',choices:['9','5','4','8'],ans:0,pts:2},
+  {cat:'function',topic:'合成関数',q:'f(x)=2x, g(x)=x+3 \u306e\u3068\u304d f(g(1)) = ?',choices:['8','5','6','7'],ans:0,pts:2},
+  {cat:'function',topic:'分数関数',q:'y = 1/(x-2) + 3 \u306e\u6f38\u8fd1\u7dda\u306f\uff1f',choices:['x=2, y=3','x=3, y=2','x=-2, y=3','x=2, y=-3'],ans:0,pts:3},
+  {cat:'geometry',topic:'三角比',q:'sin 30\u00b0 + cos 60\u00b0 = ?',choices:['1','\u221a3/2','\u221a2','1/2'],ans:0,pts:1},
+  {cat:'geometry',topic:'三角比',q:'tan 45\u00b0 \u306e\u5024\u306f\uff1f',choices:['1','\u221a3','1/2','\u221a2/2'],ans:0,pts:1},
+  {cat:'geometry',topic:'三角比',q:'cos 0\u00b0 \u306e\u5024\u306f\uff1f',choices:['1','0','-1','\u221a2/2'],ans:0,pts:1},
+  {cat:'geometry',topic:'三角比',q:'sin 90\u00b0 + cos 180\u00b0 = ?',choices:['0','2','1','-1'],ans:0,pts:1},
+  {cat:'geometry',topic:'三角比',q:'sin 60\u00b0 \u00d7 cos 30\u00b0 = ?',choices:['3/4','\u221a3/2','1/2','1/4'],ans:0,pts:2},
+  {cat:'geometry',topic:'弧度法',q:'180\u00b0 \u3092\u5f27\u5ea6\u6cd5\u3067\u8868\u3059\u3068\uff1f',choices:['\u03c0','2\u03c0','\u03c0/2','\u03c0/3'],ans:0,pts:1},
+  {cat:'geometry',topic:'弧度法',q:'\u03c0/4 \u30e9\u30b8\u30a2\u30f3\u306f\u4f55\u5ea6\uff1f',choices:['45\u00b0','30\u00b0','60\u00b0','90\u00b0'],ans:0,pts:1},
+  {cat:'geometry',topic:'三角関数',q:'sin\u00b2\u03b8 + cos\u00b2\u03b8 = ?',choices:['1','0','2','sin2\u03b8'],ans:0,pts:1},
+  {cat:'geometry',topic:'三角関数',q:'1 + tan\u00b2\u03b8 = ?',choices:['1/cos\u00b2\u03b8','1/sin\u00b2\u03b8','sec\u03b8','1'],ans:0,pts:2},
+  {cat:'geometry',topic:'余弦定理',q:'a=5, b=7, C=60\u00b0 \u306e\u3068\u304d c\u00b2 = ?',choices:['39','49','25','61'],ans:0,pts:3},
+  {cat:'geometry',topic:'余弦定理',q:'a=3, b=4, c=5 \u306e\u4e09\u89d2\u5f62\u306e\u6700\u5927\u89d2\u306f\uff1f',choices:['90\u00b0','60\u00b0','45\u00b0','120\u00b0'],ans:0,pts:2},
+  {cat:'geometry',topic:'正弦定理',q:'a=4, A=30\u00b0 \u306e\u3068\u304d\u5916\u63a5\u5186\u306e\u534a\u5f84 R = ?',choices:['4','2','8','\u221a3'],ans:0,pts:3},
+  {cat:'geometry',topic:'三角形の面積',q:'a=6, b=8, C=30\u00b0 \u306e\u9762\u7a4d\u306f\uff1f',choices:['12','24','8','16'],ans:0,pts:2},
+  {cat:'geometry',topic:'図形',q:'\u534a\u5f843\u306e\u5186\u306e\u5468\u9577\u306f\uff1f',choices:['6\u03c0','9\u03c0','3\u03c0','12\u03c0'],ans:0,pts:1},
+  {cat:'geometry',topic:'加法定理',q:'sin(45\u00b0+30\u00b0) \u3092\u52a0\u6cd5\u5b9a\u7406\u3067\u6c42\u3081\u308b\u3068\uff1f',choices:['(\u221a6+\u221a2)/4','(\u221a6-\u221a2)/4','\u221a3/2','\u221a2/2'],ans:0,pts:4},
+  {cat:'geometry',topic:'倍角公式',q:'cos 2\u03b8 \u3092 sin\u03b8 \u3060\u3051\u3067\u8868\u3059\u3068\uff1f',choices:['1-2sin\u00b2\u03b8','2cos\u00b2\u03b8','sin\u00b2\u03b8-cos\u00b2\u03b8','2sin\u03b8cos\u03b8'],ans:0,pts:3},
+  {cat:'geometry',topic:'倍角公式',q:'sin 2\u03b8 = ?',choices:['2sin\u03b8cos\u03b8','sin\u00b2\u03b8-cos\u00b2\u03b8','1-2sin\u00b2\u03b8','cos\u00b2\u03b8-sin\u00b2\u03b8'],ans:0,pts:2},
+  {cat:'geometry',topic:'三角関数方程式',q:'0\u00b0\u2266\u03b8\u2266180\u00b0 \u3067 sin\u03b8=\u221a3/2 \u3092\u6e80\u305f\u3059\u03b8\u306f\uff1f',choices:['60\u00b0 \u3068 120\u00b0','30\u00b0 \u3068 150\u00b0','45\u00b0 \u3068 135\u00b0','60\u00b0 \u306e\u307f'],ans:0,pts:3},
+  {cat:'geometry',topic:'三角関数方程式',q:'0\u00b0\u2266\u03b8\u2266360\u00b0 \u3067 cos\u03b8=0 \u3092\u6e80\u305f\u3059\u03b8\u306f\uff1f',choices:['90\u00b0 \u3068 270\u00b0','0\u00b0 \u3068 180\u00b0','180\u00b0 \u3068 360\u00b0','90\u00b0 \u306e\u307f'],ans:0,pts:2},
+  {cat:'probability',topic:'順列',q:'5\u4eba\u304b\u30893\u4eba\u3092\u4e00\u5217\u306b\u4e26\u3079\u308b\u65b9\u6cd5\u306f\u4f55\u901a\u308a\uff1f',choices:['60','20','120','30'],ans:0,pts:2},
+  {cat:'probability',topic:'順列',q:'\u2084P\u2082 = ?',choices:['12','6','8','24'],ans:0,pts:1},
+  {cat:'probability',topic:'組み合わせ',q:'\u2088C\u2083 \u306e\u5024\u306f\uff1f',choices:['56','24','40','70'],ans:0,pts:2},
+  {cat:'probability',topic:'組み合わせ',q:'\u2086C\u2082 \u306e\u5024\u306f\uff1f',choices:['15','12','18','30'],ans:0,pts:1},
+  {cat:'probability',topic:'組み合わせ',q:'\u2081\u2080C\u2081\u2080 = ?',choices:['1','10','100','0'],ans:0,pts:1},
+  {cat:'probability',topic:'確率',q:'\u30b5\u30a4\u30b3\u30ed\u30922\u56de\u6295\u3052\u3066\u548c\u304c7\u306b\u306a\u308b\u78ba\u7387\u306f\uff1f',choices:['1/6','1/4','1/3','1/12'],ans:0,pts:2},
+  {cat:'probability',topic:'確率',q:'\u786c\u8ca8\u30923\u56de\u6295\u3052\u3066\u5168\u90e8\u8868\u306b\u306a\u308b\u78ba\u7387\u306f\uff1f',choices:['1/8','1/4','1/6','3/8'],ans:0,pts:1},
+  {cat:'probability',topic:'確率',q:'52\u679a\u306e\u30c8\u30e9\u30f3\u30d71\u679a\u306f\u30cf\u30fc\u30c8\u3067\u3042\u308b\u78ba\u7387\u306f\uff1f',choices:['1/4','1/13','1/2','1/52'],ans:0,pts:1},
+  {cat:'probability',topic:'条件付き確率',q:'2\u679a\u30b3\u30a4\u30f3\u3092\u6295\u3052\u3066\u5c11\u306a\u304f\u3068\u30821\u679a\u304c\u8868\u306e\u3068\u304d\n2\u679a\u3068\u3082\u8868\u306e\u78ba\u7387\u306f\uff1f',choices:['1/3','1/4','1/2','2/3'],ans:0,pts:4},
+  {cat:'probability',topic:'条件付き確率',q:'\u30b5\u30a4\u30b3\u30ed\u3067\u5076\u6570\u304c\u51fa\u305f\u3068\u304d\n3\u306e\u500d\u6570\u3067\u3042\u308b\u78ba\u7387\u306f\uff1f',choices:['1/3','1/2','1/6','2/3'],ans:0,pts:4},
+  {cat:'probability',topic:'期待値',q:'\u30b5\u30a4\u30b3\u30ed1\u500b\u3092\u6295\u3052\u308b\u78ba\u7387\u5909\u6570X\u306e\u671f\u5f85\u5024E(X) = ?',choices:['3.5','3','4','2.5'],ans:0,pts:3},
+  {cat:'probability',topic:'二項定理',q:'(x+1)\u2074 \u5c55\u958b\u6642\u306e x\u00b2 \u306e\u4fc2\u6570\u306f\uff1f',choices:['6','4','8','3'],ans:0,pts:3},
+  {cat:'probability',topic:'二項定理',q:'(a+b)\u00b3 \u306e\u5c55\u958b\u3067 a\u00b2b \u306e\u4fc2\u6570\u306f\uff1f',choices:['3','1','6','2'],ans:0,pts:2},
+  {cat:'probability',topic:'確率',q:'\u30b5\u30a4\u30b3\u30ed\u30673\u4ee5\u4e0a\u304c\u51fa\u308b\u78ba\u7387\u306f\uff1f',choices:['2/3','1/2','3/4','5/6'],ans:0,pts:1},
+  {cat:'probability',topic:'反復試行',q:'\u30b3\u30a4\u30f34\u56de\u6295\u3052\u3066\u8868\u304c2\u56de\u51fa\u308b\u78ba\u7387\u306f\uff1f',choices:['3/8','1/4','1/2','6/16'],ans:0,pts:3},
+  {cat:'probability',topic:'確率',q:'1\u304b\u308910\u3067\u5076\u6570\u307e\u305f\u306f3\u306e\u500d\u6570\u3092\u5f15\u304f\u78ba\u7387\u306f\uff1f',choices:['7/10','1/2','3/5','4/5'],ans:0,pts:3},
+  {cat:'vector',topic:'等差数列',q:'\u521d\u98793\u3001\u516c\u5dee4\u306e\u7b2c10\u9805\u306f\uff1f',choices:['39','35','43','31'],ans:0,pts:2},
+  {cat:'vector',topic:'等差数列',q:'\u521d\u98792\u3001\u516c\u52993\u306e\u7b2c7\u9805\u306f\uff1f',choices:['20','17','23','14'],ans:0,pts:1},
+  {cat:'vector',topic:'等差数列の和',q:'\u521d\u98791\u3001\u672b\u971919\u3001\u9805\u657010\u306e\u548c\u306f\uff1f',choices:['100','90','110','95'],ans:0,pts:2},
+  {cat:'vector',topic:'等差数列の和',q:'\u521d\u98795\u3001\u516c\u52992\u3001\u9805\u65706\u306e\u548c\u306f\uff1f',choices:['60','42','50','55'],ans:0,pts:2},
+  {cat:'vector',topic:'等比数列',q:'\u521d\u98792\u3001\u516c\u57423\u306e\u7b2c5\u9805\u306f\uff1f',choices:['162','54','486','81'],ans:0,pts:2},
+  {cat:'vector',topic:'等比数列',q:'\u521d\u98794\u3001\u516c\u57421/2\u306e\u7b2c4\u9805\u306f\uff1f',choices:['1/2','1','2','1/4'],ans:0,pts:2},
+  {cat:'vector',topic:'等比数列の和',q:'\u521d\u98791\u3001\u516c\u57422\u3001\u9805\u65706\u306e\u548c\u306f\uff1f',choices:['63','31','127','64'],ans:0,pts:3},
+  {cat:'vector',topic:'等比数列の和',q:'\u521d\u98793\u3001\u516c\u57423\u3001\u9805\u65704\u306e\u548c\u306f\uff1f',choices:['120','81','108','243'],ans:0,pts:3},
+  {cat:'vector',topic:'数列の和',q:'\u03a3(k=1 to 5) k\u00b2 = ?',choices:['55','25','35','45'],ans:0,pts:3},
+  {cat:'vector',topic:'数列の和',q:'\u03a3(k=1 to 4) k = ?',choices:['10','8','12','6'],ans:0,pts:1},
+  {cat:'vector',topic:'漸化式',q:'a\u2081=1, a\u2099\u208a\u2081=a\u2099+3 \u306e\u3068\u304d a\u2086 = ?',choices:['16','13','19','10'],ans:0,pts:3},
+  {cat:'vector',topic:'漸化式',q:'a\u2081=2, a\u2099\u208a\u2081=2a\u2099 \u306e\u3068\u304d a\u2085 = ?',choices:['32','16','64','8'],ans:0,pts:2},
+  {cat:'vector',topic:'ベクトルの大きさ',q:'a = (3, 4) \u306e\u3068\u304d |a| = ?',choices:['5','7','\u221a7','25'],ans:0,pts:1},
+  {cat:'vector',topic:'ベクトルの大きさ',q:'a = (1, 1) \u306e\u3068\u304d |a| = ?',choices:['\u221a2','1','2','\u221a3'],ans:0,pts:1},
+  {cat:'vector',topic:'ベクトルの内積',q:'|a|=2, |b|=3, \u306a\u3059\u89d260\u00b0 \u306e\u3068\u304d a\u00b7b = ?',choices:['3','6','\u221a3','2\u221a3'],ans:0,pts:3},
+  {cat:'vector',topic:'ベクトルの内積',q:'a=(1,0), b=(0,1) \u306e\u3068\u304d a\u00b7b = ?',choices:['0','1','-1','\u221a2'],ans:0,pts:1},
+  {cat:'vector',topic:'ベクトル計算',q:'a=(2,3), b=(1,-1) \u306e\u3068\u304d a+b = ?',choices:['(3,2)','(1,4)','(2,-3)','(3,4)'],ans:0,pts:1},
+  {cat:'vector',topic:'ベクトル計算',q:'a=(4,2) \u306e\u3068\u304d 2a = ?',choices:['(8,4)','(6,4)','(4,4)','(8,2)'],ans:0,pts:1}
+];
+
+var COLS=6,ROWS=6,DIRS=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+var currentPlayer='red',scores={red:0,blue:0},boardData=[],selectedCell=null;
+var currentQuestion=null,answering=false,timerInterval=null,timerLeft=30,filterCat='all';
+
+function getFlippable(idx,player){
+  var opponent=player==='red'?'blue':'red';
+  var row=Math.floor(idx/COLS),col=idx%COLS,flippable=[];
+  for(var d=0;d<DIRS.length;d++){
+    var dr=DIRS[d][0],dc=DIRS[d][1],r=row+dr,c=col+dc,line=[];
+    while(r>=0&&r<ROWS&&c>=0&&c<COLS){
+      var i=r*COLS+c;
+      if(boardData[i].owner===opponent){line.push(i);r+=dr;c+=dc;}
+      else if(boardData[i].owner===player){flippable=flippable.concat(line);break;}
+      else break;
+    }
+  }
+  return flippable;
+}
+
+function applyFlips(idx,player){
+  var flippable=getFlippable(idx,player);
+  var opponent=player==='red'?'blue':'red';
+  var flippedScore=0;
+  for(var i=0;i<flippable.length;i++){boardData[flippable[i]].owner=player;flippedScore+=boardData[flippable[i]].pts;}
+  if(flippable.length>0){scores[player]+=flippedScore;scores[opponent]=Math.max(0,scores[opponent]-flippedScore);}
+  return flippable;
+}
+
+function buildBoard(){
+  var filtered=filterCat==='all'?QDB:QDB.filter(function(q){return q.cat===filterCat;});
+  var shuffled=filtered.slice().sort(function(){return Math.random()-0.5;});
+  boardData=[];
+  for(var i=0;i<36;i++){var q=shuffled[i%shuffled.length];boardData.push(Object.assign({},q,{owner:null,id:i}));}
+  boardData.sort(function(){return Math.random()-0.5;});
+}
+
+function filterCategory(cat){
+  filterCat=cat;
+  document.querySelectorAll('.cat-btn').forEach(function(b){b.classList.remove('active');});
+  document.querySelector('[data-cat="'+cat+'"]').classList.add('active');
+  initGame();
+}
+
+function initGame(){
+  currentPlayer='red';scores={red:0,blue:0};selectedCell=null;currentQuestion=null;answering=false;
+  clearTimer();buildBoard();renderBoard();updatePanels();updateScores();
+  setStatus('赤チームから始めます。マスを選んでください！');
+  document.getElementById('qp-body').innerHTML='<div class="qp-idle"><span class="qp-idle-icon">📐</span>盤面のマスを選ぶと<br>数学問題が出題されます<br><br><span style="font-size:0.68rem;opacity:0.7">正解でマスを獲得＋オセロのように<br>相手マスを挟むと得点も奪えます！</span></div>';
+  document.getElementById('qp-title').textContent='マスを選んでください';
+  document.getElementById('qp-pts').textContent='──';
+  document.getElementById('result-overlay').classList.remove('show');
+}
+
+function renderBoard(flippedCells){
+  if(!flippedCells) flippedCells=[];
+  var board=document.getElementById('board');
+  board.innerHTML='';
+  for(var idx=0;idx<boardData.length;idx++){
+    (function(idx){
+      var cell=boardData[idx];
+      var div=document.createElement('div');
+      div.className='cell';
+      if(cell.owner==='red') div.classList.add('taken','taken-red');
+      else if(cell.owner==='blue') div.classList.add('taken','taken-blue');
+      if(flippedCells.indexOf(idx)>=0) div.classList.add('flipped');
+      var col=idx%COLS+1,row=Math.floor(idx/COLS)+1;
+      var flipCount=0;
+      if(cell.owner===null&&!answering) flipCount=getFlippable(idx,currentPlayer).length;
+      if(flipCount>0&&cell.owner===null) div.classList.add('can-flip');
+      div.innerHTML='<span class="cell-label">'+String.fromCharCode(64+row)+col+'</span>'+(flipCount>0&&cell.owner===null?'<span class="flip-count-badge">+'+flipCount+'</span>':'')+'<span class="cell-points">'+cell.pts+'点</span><span class="cell-topic">'+cell.topic+'</span>'+(cell.owner?'<span class="owner-mark">●</span>':'');
+      if(cell.owner===null){div.addEventListener('click',function(){selectCell(idx);});}
+      if(selectedCell===idx) div.classList.add('selected');
+      board.appendChild(div);
+    })(idx);
+  }
+  var colLabels=document.getElementById('col-labels');colLabels.innerHTML='';
+  for(var c=1;c<=COLS;c++){var s=document.createElement('span');s.textContent=c;s.style.width='clamp(50px,9.5vw,68px)';s.style.textAlign='center';colLabels.appendChild(s);}
+  var rowLabels=document.getElementById('row-labels');rowLabels.innerHTML='';
+  for(var r=1;r<=ROWS;r++){var s2=document.createElement('span');s2.textContent=String.fromCharCode(64+r);rowLabels.appendChild(s2);}
+}
+
+function selectCell(idx){
+  if(answering) return;
+  if(boardData[idx].owner!==null) return;
+  selectedCell=idx;currentQuestion=boardData[idx];answering=true;
+  var flipCount=getFlippable(idx,currentPlayer).length;
+  renderBoard();showQuestion(currentQuestion,flipCount);
+}
+
+function catLabel(cat){return {algebra:'式と方程式',function:'関数・グラフ',geometry:'図形・三角比',probability:'確率・統計',vector:'ベクトル・数列'}[cat]||cat;}
+
+function showQuestion(q,flipCount){
+  if(!flipCount) flipCount=0;
+  var name=currentPlayer==='red'?'赤チーム':'青チーム';
+  document.getElementById('qp-title').textContent=name+'の番';
+  document.getElementById('qp-pts').textContent=q.pts+'点';
+  var shuffled=q.choices.map(function(c,i){return {text:c,origIdx:i};}).sort(function(){return Math.random()-0.5;});
+  var ansHtml=shuffled.map(function(c){return '<button class="ans-btn" data-orig="'+c.origIdx+'" data-correct="'+q.ans+'">'+c.text+'</button>';}).join('');
+  var othello=flipCount>0?'<div class="othello-notice show">🔄 正解すると相手の '+flipCount+' マスをひっくり返せます！</div>':'';
+  document.getElementById('qp-body').innerHTML='<div class="qp-category">▍'+catLabel(q.cat)+' ／ '+q.topic+'</div><div class="qp-question">'+q.q+'</div>'+othello+'<div class="timer-bar-wrap"><div class="timer-bar" id="timer-bar" style="width:100%"></div></div><div class="timer-text"><span id="timer-text">30</span>秒</div><div class="answers-grid">'+ansHtml+'</div><div class="qp-result" id="qp-result"></div>';
+  document.querySelectorAll('.ans-btn').forEach(function(btn){
+    btn.addEventListener('click',function(){checkAnswer(parseInt(btn.dataset.orig),parseInt(btn.dataset.correct),btn);});
+  });
+  startTimer(30);
+}
+
+function checkAnswer(chosen,correct,clickedBtn){
+  if(!answering) return;
+  clearTimer();
+  var isCorrect=(chosen===correct);
+  document.querySelectorAll('.ans-btn').forEach(function(b){b.disabled=true;});
+  var resultEl=document.getElementById('qp-result');
+  if(isCorrect){
+    clickedBtn.classList.add('correct');
+    boardData[selectedCell].owner=currentPlayer;
+    scores[currentPlayer]+=currentQuestion.pts;
+    var flipped=applyFlips(selectedCell,currentPlayer);
+    updateScores();
+    var msg='✅ 正解！ +'+currentQuestion.pts+'点';
+    if(flipped.length>0) msg+=' ＋🔄'+flipped.length+'マスをひっくり返した！';
+    resultEl.textContent=msg;resultEl.className='qp-result correct-msg';
+    setStatus((currentPlayer==='red'?'赤チーム':'青チーム')+'が正解！'+(flipped.length>0?' '+flipped.length+'マス奪取！':''));
+    setTimeout(function(){answering=false;renderBoard(flipped);nextTurn();finishTurn();},1800);
+  } else {
+    clickedBtn.classList.add('wrong');
+    resultEl.textContent='❌ 不正解…次のプレイヤーへ';resultEl.className='qp-result wrong-msg';
+    setStatus('不正解…ターン交代します');
+    setTimeout(function(){answering=false;renderBoard();nextTurn();finishTurn();},1800);
+  }
+}
+
+function finishTurn(){
+  var remaining=boardData.filter(function(c){return c.owner===null;}).length;
+  if(remaining===0){showResult();return;}
+  var name=currentPlayer==='red'?'赤チーム':'青チーム';
+  document.getElementById('qp-title').textContent=name+'のターン';
+  document.getElementById('qp-pts').textContent='──';
+  document.getElementById('qp-body').innerHTML='<div class="qp-idle"><span class="qp-idle-icon">🎯</span>マスをクリックして<br>問題に挑戦しよう！<br><br><span style="font-size:0.68rem;opacity:0.7">残り '+remaining+' マス ／ 金バッジは挟めるマス</span></div>';
+}
+
+function startTimer(sec){
+  timerLeft=sec;clearInterval(timerInterval);
+  timerInterval=setInterval(function(){
+    timerLeft--;
+    var pct=(timerLeft/sec)*100;
+    var bar=document.getElementById('timer-bar');
+    var txt=document.getElementById('timer-text');
+    if(bar){bar.style.width=pct+'%';if(timerLeft<=8)bar.classList.add('urgent');}
+    if(txt) txt.textContent=timerLeft;
+    if(timerLeft<=0){clearInterval(timerInterval);timeOut();}
+  },1000);
+}
+
+function clearTimer(){clearInterval(timerInterval);}
+
+function timeOut(){
+  if(!answering) return;
+  document.querySelectorAll('.ans-btn').forEach(function(b){b.disabled=true;});
+  var r=document.getElementById('qp-result');
+  if(r){r.textContent='⏱ 時間切れ！ターン交代';r.className='qp-result wrong-msg';}
+  setStatus('時間切れ！ターン交代します');
+  setTimeout(function(){answering=false;renderBoard();nextTurn();finishTurn();},1600);
+}
+
+function nextTurn(){currentPlayer=currentPlayer==='red'?'blue':'red';selectedCell=null;updatePanels();}
+
+function updatePanels(){
+  document.getElementById('panel-red').classList.toggle('active',currentPlayer==='red');
+  document.getElementById('panel-blue').classList.toggle('active',currentPlayer==='blue');
+}
+
+function updateScores(){
+  document.getElementById('score-red').textContent=scores.red;
+  document.getElementById('score-blue').textContent=scores.blue;
+  document.getElementById('cells-red').textContent=boardData.filter(function(c){return c.owner==='red';}).length+'マス獲得';
+  document.getElementById('cells-blue').textContent=boardData.filter(function(c){return c.owner==='blue';}).length+'マス獲得';
+}
+
+function setStatus(msg){document.getElementById('status-bar').textContent=msg;}
+
+function showResult(){
+  clearTimer();
+  var r=scores.red,b=scores.blue;
+  var rc=boardData.filter(function(c){return c.owner==='red';}).length;
+  var bc=boardData.filter(function(c){return c.owner==='blue';}).length;
+  document.getElementById('final-red').textContent=r;
+  document.getElementById('final-blue').textContent=b;
+  document.getElementById('final-red-cells').textContent=rc+'マス';
+  document.getElementById('final-blue-cells').textContent=bc+'マス';
+  var t=document.getElementById('result-title'),cr=document.getElementById('result-crown');
+  if(r>b){t.textContent='赤チームの勝利！';t.className='result-title red';cr.textContent='🏆';}
+  else if(b>r){t.textContent='青チームの勝利！';t.className='result-title blue';cr.textContent='🏆';}
+  else{t.textContent='引き分け！';t.className='result-title draw';cr.textContent='🤝';}
+  document.getElementById('result-overlay').classList.add('show');
+}
+
+initGame();
+</script>
+</body>
+</html>
